@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🐸 小孩控制器 Kid Controller - 每日吃青蛙大作戰</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Fredoka -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <!-- Canvas Confetti 慶祝灑花特效 -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <!-- Google Identity Services (OAuth 2.0 登入支援) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Fredoka', sans-serif;
+      background: linear-gradient(135deg, #ecfdf5 0%, #fef9c3 50%, #e0f2fe 100%);
+      min-height: 100vh;
+    }
+
+    /* 可愛青蛙彈跳動畫 */
+    @keyframes frogBounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-6px) scale(1.06); }
+    }
+    .animate-frog {
+      animation: frogBounce 2s infinite ease-in-out;
+    }
+
+    /* 95隻衝刺橫幅脈衝光暈 */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.5); }
+      50% { box-shadow: 0 0 20px 6px rgba(249, 115, 22, 0.35); }
+    }
+    .alert-glow {
+      animation: pulseGlow 2s infinite;
+    }
+
+    /* 卡片平滑過渡 */
+    .frog-card {
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .frog-card:hover:not(.locked-card) {
+      transform: translateY(-3px);
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-emerald-200 selection:text-emerald-900">
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b-2 border-emerald-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- 品牌 Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-2xl shadow-md border-2 border-white animate-frog">
+          🐸
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight text-emerald-800 flex items-center gap-1.5">
+            小孩控制器
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300">Kid Controller</span>
+          </h1>
+          <p class="text-xs text-slate-500 font-medium hidden sm:block">先吃掉最小的那隻青蛙，集滿 100 隻換大獎！</p>
+        </div>
+      </div>
+
+      <!-- 工具按鈕區：一鍵複製 GitHub HTML、同步設定、切換帳號 -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- 一鍵複製完整 HTML 原始碼按鈕（方便直接貼到 GitHub index.html） -->
+        <button onclick="copyFullHtmlSource()" title="複製完整網頁原始碼，直接貼上到 GitHub index.html" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition active:scale-95">
+          <span>📋</span>
+          <span class="hidden md:inline">複製 GitHub HTML</span>
+          <span class="md:hidden">複製原始碼</span>
+        </button>
+
+        <!-- 雲端同步狀態指示燈 -->
+        <button onclick="openSettingsModal()" title="家庭設定與跨裝置同步" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+          <span id="syncStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span id="syncStatusText" class="hidden sm:inline">家庭本機模式</span>
+          <span>⚙️</span>
+        </button>
+
+        <!-- 目前登入者徽章 / 切換帳號按鈕 -->
+        <button onclick="openLoginModal()" class="flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-sm shadow-sm transition active:scale-95">
+          <span id="currentUserAvatar" class="text-lg">🐸</span>
+          <span id="currentUserName">大寶</span>
+          <span class="text-xs bg-white/20 px-1.5 py-0.5 rounded-lg">切換</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主內容區 ==================== -->
+  <main class="max-w-6xl mx-auto px-4 py-5 space-y-6 pb-20">
+
+    <!-- 1. 動態里程碑預告橫幅（第 95~99 隻預告 / 第 100 隻達標兌換券） -->
+    <div id="milestoneBannerContainer" class="space-y-3"></div>
+
+    <!-- 2. 行事曆日期選擇器 & 模擬測試工具列 -->
+    <section class="bg-white/90 rounded-3xl p-4 shadow-sm border-2 border-emerald-100 flex flex-wrap items-center justify-between gap-3">
+      <!-- 日期切換 -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="changeDate(-1)" class="p-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs sm:text-sm transition active:scale-95" title="前一天">
+          ◀ 前一天
+        </button>
+        <div class="relative">
+          <input type="date" id="datePicker" onchange="handleDateChange(this.value)" class="px-3.5 py-2 rounded-2xl border-2 border-emerald-300 bg-white font-bold text-emerald-900 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-emerald-400 cursor-pointer" />
+        </div>
+        <button onclick="changeDate(1)" class="p-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs sm:text-sm transition active:scale-95" title="後一天">
+          後一天 ▶
+        </button>
+        <button onclick="goToday()" class="px-3 py-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-xs sm:text-sm transition">
+          回到今天
+        </button>
+      </div>
+
+      <!-- 快速體驗預告功能（方便媽媽與小孩測試 95 隻與 100 隻效果） -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-xs font-bold text-slate-400">特效預覽：</span>
+        <button onclick="simulateMilestone(95)" class="px-3 py-1.5 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-700 font-bold text-xs border border-orange-300 transition">
+          🔥 預覽第 95 隻預告
+        </button>
+        <button onclick="simulateMilestone(100)" class="px-3 py-1.5 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-700 font-bold text-xs border border-pink-300 transition">
+          🎉 預覽第 100 隻達標
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 雙寶共同看板（大寶 vs 二寶 互相看得到彼此的青蛙與進度） -->
+    <section>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+        <h2 class="text-lg sm:text-xl font-black text-slate-800 flex items-center gap-2">
+          <span>🏆 雙寶吃青蛙共學看板</span>
+          <span id="currentMonthLabel" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">2026-12 月份統計</span>
+        </h2>
+        <span class="text-xs text-slate-500 font-medium">點擊「👏 幫他加油」可以送愛心給對方喔！</span>
+      </div>
+
+      <div id="sharedScoreboard" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 由 JS 動態渲染大寶與二寶的共同進度卡片 -->
+      </div>
+    </section>
+
+    <!-- 4. 主工作區：依登入身份顯示【小孩吃青蛙任務區】或【媽媽管理者後台】 -->
+    <section id="workspaceSection" class="space-y-5">
+      <!-- 由 JS 動態渲染 -->
+    </section>
+
+  </main>
+
+  <!-- ==================== 登入 / 切換角色 Modal ==================== -->
+  <div id="loginModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-4 border-emerald-200 space-y-5 my-8">
+      <div class="text-center space-y-1">
+        <div class="text-4xl mb-1">🐸👑</div>
+        <h3 class="text-2xl font-black text-slate-800">歡迎來到小孩控制器</h3>
+        <p class="text-sm text-slate-500">使用 Google 帳號登入或一鍵切換體驗角色</p>
+      </div>
+
+      <!-- Google OAuth 登入區塊 -->
+      <div id="googleOAuthSection" class="flex flex-col items-center justify-center space-y-2">
+        <div id="g_id_onload_container" class="w-full flex justify-center"></div>
+        <button id="fallbackGoogleBtn" onclick="handleGoogleLoginClick()" class="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm border-2 border-slate-200 shadow-sm transition active:scale-95">
+          <svg class="w-5 h-5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+          </svg>
+          <span>使用 Google 帳號登入 (Gmail)</span>
+        </button>
+      </div>
+
+      <!-- Gmail 快速辨識登入框 -->
+      <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
+        <label class="block text-xs font-bold text-slate-600">或直接輸入綁定的 Gmail 登入：</label>
+        <div class="flex gap-2">
+          <input type="email" id="loginEmailInput" placeholder="例如 kid1@gmail.com" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-emerald-500" onkeydown="if(event.key==='Enter') loginByEmail()" />
+          <button onclick="loginByEmail()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">
+            登入
+          </button>
+        </div>
+      </div>
+
+      <div class="relative flex py-1 items-center">
+        <div class="flex-grow border-t border-slate-200"></div>
+        <span class="flex-shrink mx-3 text-xs font-bold text-slate-400">一鍵角色切換體驗模式</span>
+        <div class="flex-grow border-t border-slate-200"></div>
+      </div>
+
+      <!-- 三位家庭成員頭像卡片 -->
+      <div id="roleCardsContainer" class="grid grid-cols-1 gap-2.5">
+        <!-- JS 動態生成 -->
+      </div>
+
+      <!-- 媽媽密碼驗證區（點擊媽媽時展開） -->
+      <div id="momPinBox" class="hidden bg-amber-50 p-4 rounded-2xl border-2 border-amber-300 space-y-2.5">
+        <p class="text-xs font-bold text-amber-800">🔒 請輸入媽媽管理密碼（預設為 <code class="bg-white px-1.5 py-0.5 rounded border">1234</code>）：</p>
+        <div class="flex gap-2">
+          <input type="password" id="momPinInput" maxlength="8" placeholder="輸入密碼" class="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-bold tracking-widest focus:outline-none" onkeydown="if(event.key==='Enter') verifyMomPin()" />
+          <button onclick="verifyMomPin()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm">
+            確認進入
+          </button>
+        </div>
+      </div>
+
+      <div class="text-right">
+        <button onclick="closeLoginModal()" class="text-xs font-bold text-slate-400 hover:text-slate-600 px-3 py-1">關閉視窗</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 家庭設定與跨裝置同步 Modal ==================== -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-4 border-teal-200 space-y-5 my-8">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-xl font-black text-slate-800 flex items-center gap-2">⚙️ 家庭成員與跨裝置同步設定</h3>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+
+      <!-- 1. 成員名稱與 Gmail 綁定 -->
+      <div class="space-y-3">
+        <h4 class="text-sm font-black text-emerald-800">1. 家庭成員名稱與 Gmail 綁定</h4>
+        <div class="grid grid-cols-1 gap-2.5 text-sm">
+          <div class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+            <div class="font-bold text-amber-900">👑 媽媽（管理者）</div>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="setMomName" placeholder="顯示名稱" class="px-3 py-1.5 rounded-xl border bg-white" />
+              <input type="password" id="setMomPin" placeholder="管理密碼 (預設1234)" class="px-3 py-1.5 rounded-xl border bg-white" />
+            </div>
+            <input type="email" id="setMomEmail" placeholder="媽媽的 Gmail" class="w-full px-3 py-1.5 rounded-xl border bg-white" />
+          </div>
+
+          <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+            <div class="font-bold text-emerald-900">🐸 大寶 (Kid 1)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="setKid1Name" placeholder="大寶暱稱" class="px-3 py-1.5 rounded-xl border bg-white" />
+              <input type="email" id="setKid1Email" placeholder="大寶的 Gmail" class="px-3 py-1.5 rounded-xl border bg-white" />
+            </div>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2">
+            <div class="font-bold text-sky-900">🐢 二寶 (Kid 2)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="setKid2Name" placeholder="二寶暱稱" class="px-3 py-1.5 rounded-xl border bg-white" />
+              <input type="email" id="setKid2Email" placeholder="二寶的 Gmail" class="px-3 py-1.5 rounded-xl border bg-white" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Google OAuth Client ID 設定（選填） -->
+      <div class="space-y-2 pt-2 border-t border-slate-100">
+        <div class="flex items-center justify-between">
+          <h4 class="text-sm font-black text-indigo-800">2. Google 一鍵登入 Client ID</h4>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold">選填</span>
+        </div>
+        <p class="text-xs text-slate-500">
+          若已申請 Google Cloud OAuth 用戶端 ID，貼在此處即可啟用真實 Google 帳號彈窗驗證（會自動比對上方綁定的 Gmail）。
+        </p>
+        <input type="text" id="setGoogleClientId" placeholder="例如: 123456789-xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+      </div>
+
+      <!-- 3. Firebase 跨裝置即時雲端同步設定（選填） -->
+      <div class="space-y-2 pt-2 border-t border-slate-100">
+        <div class="flex items-center justify-between">
+          <h4 class="text-sm font-black text-teal-800">3. 跨裝置即時雲端同步（Firebase 設定）</h4>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-bold">選填</span>
+        </div>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          未設定時自動使用 LocalStorage 本機模式。若希望媽媽手機與小孩平板即時同步，請在 Firebase Console 建立專案並貼上 <code class="bg-slate-100 px-1 rounded">firebaseConfig</code> JSON 與家庭專屬代碼：
+        </p>
+        <input type="text" id="setFamilyCode" placeholder="家庭專屬房間代碼 (例如: wang-family-2026)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+        <textarea id="setFirebaseConfig" rows="3" placeholder='貼上 Firebase Config JSON，例如：{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"></textarea>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <button onclick="resetDemoData()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200">
+          🔄 重置範例資料
+        </button>
+        <div class="flex gap-2">
+          <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">取消</button>
+          <button onclick="saveSettings()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 媽媽新增 / 編輯任務 Modal ==================== -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-4 border-emerald-200 space-y-4">
+      <h3 id="taskModalTitle" class="text-xl font-black text-slate-800">🐸 新增青蛙任務</h3>
+      <input type="hidden" id="editTaskId" />
+      <input type="hidden" id="editTaskKidId" />
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">青蛙大小順序（先吃小的再吃大的）：</label>
+          <select id="editTaskOrder" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-bold bg-white">
+            <option value="1">第 1 隻：小青蛙 🐸（最優先處理）</option>
+            <option value="2">第 2 隻：中青蛙 🐸（吃完第 1 隻解鎖）</option>
+            <option value="3">第 3 隻：大青蛙 🐸（吃完第 2 隻解鎖）</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">任務內容：</label>
+          <input type="text" id="editTaskTitle" placeholder="例如：寫完國語習作第 5 課" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none" onkeydown="if(event.key==='Enter') submitTaskForm()" />
+        </div>
+
+        <div id="momOnlyFields" class="space-y-3 pt-1">
+          <div>
+            <label class="block font-bold text-amber-700 mb-1">🪙 獎勵金幣數量：</label>
+            <input type="number" id="editTaskCoins" min="1" max="100" value="10" class="w-full px-3 py-2 rounded-xl border-2 border-amber-200 bg-amber-50/50 font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-amber-700 mb-1">💌 媽媽鼓勵小語 / 修改備註（選填）：</label>
+            <input type="text" id="editTaskNote" placeholder="例如：加油！寫字要工整喔～" class="w-full px-3 py-2 rounded-xl border-2 border-amber-200 bg-amber-50/50" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeTaskModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">取消</button>
+        <button onclick="submitTaskForm()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">儲存青蛙</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 通用提示 Toast 訊息框 ==================== -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300">
+    <div id="toastContent" class="px-5 py-3 rounded-2xl bg-slate-800 text-white font-bold text-sm shadow-xl flex items-center gap-2 border border-slate-700">
+      <span>🐸</span>
+      <span id="toastMessage">訊息內容</span>
+    </div>
+  </div>
+
+  <!-- ==================== JavaScript 核心邏輯 ==================== -->
+  <script type="module">
+    // 載入 Firebase SDK（若使用者有填寫 Firebase Config 則啟用雲端即時同步）
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.FirebaseSDK = { initializeApp, getAuth, signInAnonymously, getFirestore, doc, setDoc, onSnapshot };
+  </script>
+
+  <script>
+    // ==================== 1. 狀態與預設資料結構 ====================
+    const STORAGE_KEY = 'kid_controller_v2_data';
+    const SETTINGS_KEY = 'kid_controller_v2_settings';
+    const CURRENT_USER_KEY = 'kid_controller_v2_current_user';
+
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // 預設家庭設定
+    const defaultSettings = {
+      momPin: '1234',
+      googleClientId: '',
+      familyCode: 'my-happy-family',
+      firebaseConfigStr: '',
+      users: {
+        mom: { id: 'mom', role: 'Mom', name: '超人媽媽', email: 'mom@gmail.com', avatar: '👑' },
+        kid1: { id: 'kid1', role: 'Kid', name: '大寶', email: 'kid1@gmail.com', avatar: '🐸', color: 'emerald' },
+        kid2: { id: 'kid2', role: 'Kid', name: '二寶', email: 'kid2@gmail.com', avatar: '🐢', color: 'sky' }
+      }
+    };
+
+    // 產生初始範例資料
+    function createInitialData() {
+      const today = getTodayStr();
+      const month = today.substring(0, 7);
+      return {
+        coins: {
+          kid1: 120,
+          kid2: 110
+        },
+        cheers: {
+          kid1: 5,
+          kid2: 6
+        },
+        baseMonthlyFrogs: {
+          [month]: {
+            kid1: 12,
+            kid2: 11
+          }
+        },
+        rewards: {
+          [month]: {
+            kid1: { title: '買一本最喜歡的漫畫書 + 吃冰淇淋 🍦', claimed: false },
+            kid2: { title: '週末去兒童新樂園玩半天 🎡', claimed: false }
+          }
+        },
+        tasks: [
+          // 大寶今日任務示範
+          {
+            id: 't_demo_1',
+            date: today,
+            kidId: 'kid1',
+            order: 1,
+            title: '整理書包與削好 3 支鉛筆',
+            status: 'Approved',
+            coins: 10,
+            momNote: '動作超快！給你一個讚 👍'
+          },
+          {
+            id: 't_demo_2',
+            date: today,
+            kidId: 'kid1',
+            order: 2,
+            title: '完成數學練習卷第 12 回',
+            status: 'Todo',
+            coins: 15,
+            momNote: ''
+          },
+          {
+            id: 't_demo_3',
+            date: today,
+            kidId: 'kid1',
+            order: 3,
+            title: '練習鋼琴 20 分鐘',
+            status: 'Todo',
+            coins: 20,
+            momNote: '彈完新曲子給媽媽聽喔！'
+          },
+          // 二寶今日任務示範
+          {
+            id: 't_demo_4',
+            date: today,
+            kidId: 'kid2',
+            order: 1,
+            title: '把玩具箱收整齊',
+            status: 'Pending',
+            coins: 10,
+            momNote: ''
+          },
+          {
+            id: 't_demo_5',
+            date: today,
+            kidId: 'kid2',
+            order: 2,
+            title: '大聲朗讀故事書 15 分鐘',
+            status: 'Todo',
+            coins: 15,
+            momNote: ''
+          },
+          {
+            id: 't_demo_6',
+            date: today,
+            kidId: 'kid2',
+            order: 3,
+            title: '自己刷牙洗臉準備睡覺',
+            status: 'Todo',
+            coins: 10,
+            momNote: ''
+          }
+        ]
+      };
+    }
+
+    // 全域應用程式狀態
+    let appSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || defaultSettings;
+    let appData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || createInitialData();
+    let currentUserId = localStorage.getItem(CURRENT_USER_KEY) || 'kid1';
+    let selectedDate = getTodayStr();
+    let momManageKidId = 'kid1';
+    let simulatedMilestoneOverride = null;
+    let db = null;
+    let isCloudConnected = false;
+
+    // ==================== 2. 資料儲存與雲端同步引擎 ====================
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      if (isCloudConnected && db && window.FirebaseSDK) {
+        try {
+          const familyId = (appSettings.familyCode || 'default-family').trim();
+          const docRef = window.FirebaseSDK.doc(db, 'kid_controller_families', familyId);
+          window.FirebaseSDK.setDoc(docRef, {
+            appData,
+            appSettings: {
+              users: appSettings.users,
+              momPin: appSettings.momPin
+            },
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (err) {
+          console.error('雲端同步寫入失敗:', err);
+        }
+      }
+      renderAll();
+    }
+
+    async function initCloudSync() {
+      if (!appSettings.firebaseConfigStr || !appSettings.firebaseConfigStr.trim()) {
+        updateSyncUI(false, '家庭本機模式');
+        return;
+      }
+      try {
+        if (!window.FirebaseSDK) {
+          setTimeout(initCloudSync, 500);
+          return;
+        }
+        const config = JSON.parse(appSettings.firebaseConfigStr);
+        const app = window.FirebaseSDK.initializeApp(config);
+        const auth = window.FirebaseSDK.getAuth(app);
+        await window.FirebaseSDK.signInAnonymously(auth);
+        db = window.FirebaseSDK.getFirestore(app);
+
+        const familyId = (appSettings.familyCode || 'default-family').trim();
+        const docRef = window.FirebaseSDK.doc(db, 'kid_controller_families', familyId);
+
+        window.FirebaseSDK.onSnapshot(docRef, (snap) => {
+          if (snap.exists()) {
+            const remote = snap.data();
+            if (remote.appData) {
+              appData = remote.appData;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            }
+            if (remote.appSettings && remote.appSettings.users) {
+              appSettings.users = remote.appSettings.users;
+              appSettings.momPin = remote.appSettings.momPin || appSettings.momPin;
+              localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+            }
+            renderAll();
+          } else {
+            saveData();
+          }
+          isCloudConnected = true;
+          updateSyncUI(true, `雲端同步中 (${familyId})`);
+        }, (err) => {
+          console.error('監聽錯誤:', err);
+          updateSyncUI(false, '雲端連線異常');
+        });
+      } catch (e) {
+        console.error('Firebase 初始化失敗:', e);
+        updateSyncUI(false, '設定格式錯誤');
+      }
+    }
+
+    function updateSyncUI(connected, text) {
+      const dot = document.getElementById('syncStatusDot');
+      const label = document.getElementById('syncStatusText');
+      dot.className = connected
+        ? 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping'
+        : 'w-2.5 h-2.5 rounded-full bg-amber-400';
+      label.textContent = text;
+    }
+
+    // ==================== 3. Google OAuth 2.0 登入整合 ====================
+    function initGoogleOAuth() {
+      const clientId = (appSettings.googleClientId || '').trim();
+      const container = document.getElementById('g_id_onload_container');
+      const fallbackBtn = document.getElementById('fallbackGoogleBtn');
+
+      if (clientId && window.google && window.google.accounts) {
+        fallbackBtn.classList.add('hidden');
+        container.innerHTML = '';
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: handleGoogleCredentialResponse
+        });
+        window.google.accounts.id.renderButton(container, {
+          theme: 'outline',
+          size: 'large',
+          width: 320,
+          text: 'signin_with',
+          locale: 'zh-TW'
+        });
+      } else {
+        fallbackBtn.classList.remove('hidden');
+        container.innerHTML = '';
+      }
+    }
+
+    function handleGoogleCredentialResponse(response) {
+      try {
+        // 解析 JWT Payload 取得使用者的 Gmail
+        const base64Url = response.credential.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(atob(base64).split('').map(c =>
+          '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
+        ).join(''));
+        const payload = JSON.parse(jsonPayload);
+        const email = (payload.email || '').toLowerCase();
+
+        const matchedId = Object.keys(appSettings.users).find(
+          uid => appSettings.users[uid].email.trim().toLowerCase() === email
+        );
+
+        if (matchedId) {
+          completeLogin(matchedId);
+        } else {
+          showToast(`⚠️ Google 帳號 (${email}) 尚未綁定，請先在「設定」中輸入此 Gmail！`);
+        }
+      } catch (err) {
+        showToast('Google 登入驗證解析失敗，請改用下方快速角色登入');
+      }
+    }
+
+    window.handleGoogleLoginClick = function() {
+      if (!appSettings.googleClientId) {
+        showToast('💡 提示：可直接輸入 Gmail 或點擊下方頭像快速登入（如需 Google 彈窗驗證請於右上角設定 Client ID）');
+        document.getElementById('loginEmailInput').focus();
+      } else {
+        initGoogleOAuth();
+      }
+    };
+
+    // ==================== 4. 一鍵複製完整 HTML 原始碼（供 GitHub Pages 使用） ====================
+    window.copyFullHtmlSource = function() {
+      const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const textarea = document.createElement('textarea');
+      textarea.value = fullHtml;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('📋 已複製完整 HTML 原始碼！請到 GitHub 建立 index.html 貼上即可上線！');
+      } catch (err) {
+        showToast('❌ 複製失敗，請使用瀏覽器右鍵「檢視網頁原始碼」複製');
+      }
+      document.body.removeChild(textarea);
+    };
+
+    // ==================== 5. 核心計算邏輯（當月青蛙數、95/100 預告） ====================
+    function getMonthlyFrogCount(kidId, monthStr) {
+      if (simulatedMilestoneOverride && simulatedMilestoneOverride.kidId === kidId) {
+        return simulatedMilestoneOverride.count;
+      }
+      const base = (appData.baseMonthlyFrogs?.[monthStr]?.[kidId]) || 0;
+      const approvedTasksCount = appData.tasks.filter(t =>
+        t.kidId === kidId &&
+        t.date.startsWith(monthStr) &&
+        t.status === 'Approved'
+      ).length;
+      return base + approvedTasksCount;
+    }
+
+    function getFrogSizeLabel(order) {
+      const o = Number(order);
+      if (o === 1) return { name: '小青蛙', icon: '🐸', sizeClass: 'text-2xl', badge: 'bg-emerald-100 text-emerald-800 border-emerald-300', desc: '第 1 隻 • 先從最小的開始吃！' };
+      if (o === 2) return { name: '中青蛙', icon: '🐸', sizeClass: 'text-3xl', badge: 'bg-teal-100 text-teal-800 border-teal-300', desc: '第 2 隻 • 吃完小青蛙解鎖' };
+      return { name: '大青蛙', icon: '🐸', sizeClass: 'text-4xl', badge: 'bg-amber-100 text-amber-800 border-amber-300', desc: '第 3 隻 • 終極大魔王青蛙' };
+    }
+
+    function isTaskLocked(task, allDayTasksForKid) {
+      const currentOrder = Number(task.order);
+      return allDayTasksForKid.some(other =>
+        Number(other.order) < currentOrder && other.status === 'Todo'
+      );
+    }
+
+    // ==================== 6. 畫面渲染函式 ====================
+    function renderAll() {
+      document.getElementById('datePicker').value = selectedDate;
+      const currentMonth = selectedDate.substring(0, 7);
+      document.getElementById('currentMonthLabel').textContent = `${currentMonth} 月份統計`;
+
+      const curUser = appSettings.users[currentUserId] || appSettings.users.kid1;
+      document.getElementById('currentUserAvatar').textContent = curUser.avatar;
+      document.getElementById('currentUserName').textContent = curUser.name;
+
+      renderMilestoneBanners(currentMonth);
+      renderSharedScoreboard(currentMonth);
+      renderWorkspace(currentMonth);
+    }
+
+    // A. 渲染 95 隻預告與 100 隻達標兌換券橫幅
+    function renderMilestoneBanners(monthStr) {
+      const container = document.getElementById('milestoneBannerContainer');
+      container.innerHTML = '';
+
+      ['kid1', 'kid2'].forEach(kidId => {
+        const kid = appSettings.users[kidId];
+        const count = getMonthlyFrogCount(kidId, monthStr);
+        const rewardObj = appData.rewards?.[monthStr]?.[kidId] || { title: '神秘百蛙終極大獎', claimed: false };
+
+        if (count >= 100) {
+          container.innerHTML += `
+            <div class="rounded-3xl p-5 bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white shadow-xl border-4 border-dashed border-yellow-200 flex flex-wrap items-center justify-between gap-4 relative overflow-hidden">
+              <div class="flex items-center gap-4">
+                <div class="w-16 h-16 rounded-2xl bg-white/25 backdrop-blur flex items-center justify-center text-4xl animate-bounce border-2 border-white">
+                  🎟️
+                </div>
+                <div>
+                  <div class="text-xs font-black uppercase tracking-wider bg-yellow-300 text-rose-900 inline-block px-3 py-0.5 rounded-full mb-1 shadow-sm">
+                    🏆 100 隻青蛙終極大獎兌換券 • ${monthStr}
+                  </div>
+                  <h3 class="text-lg sm:text-xl font-black">
+                    太神啦！【${escapeHtml(kid.name)}】已達成 ${count} 隻青蛙！
+                  </h3>
+                  <p class="text-sm sm:text-base text-white font-bold mt-0.5">
+                    🎁 憑券向媽媽兌換：<span class="bg-black/25 px-2.5 py-0.5 rounded-lg underline">${escapeHtml(rewardObj.title)}</span>
+                    ${rewardObj.claimed ? '<span class="ml-2 text-xs bg-emerald-400 text-emerald-950 px-2 py-0.5 rounded-full">✅ 已兌換完成</span>' : ''}
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                ${simulatedMilestoneOverride ? `<button onclick="clearSimulation()" class="px-3 py-2 rounded-xl bg-black/30 hover:bg-black/45 text-xs font-bold">結束預覽</button>` : ''}
+                <button onclick="triggerConfetti()" class="px-4 py-2.5 rounded-2xl bg-white text-rose-600 font-black text-sm shadow-md hover:scale-105 transition">
+                  🎊 慶祝灑花
+                </button>
+              </div>
+            </div>
+          `;
+        } else if (count >= 95) {
+          const remain = 100 - count;
+          container.innerHTML += `
+            <div class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 text-white shadow-lg border-2 border-yellow-200 alert-glow flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <div class="text-4xl animate-frog">🔥</div>
+                <div>
+                  <div class="text-xs font-bold bg-black/20 inline-block px-2.5 py-0.5 rounded-full mb-1">
+                    ⚡ 終極衝刺預告（目前 ${count} / 100 隻）
+                  </div>
+                  <h3 class="text-lg sm:text-xl font-black">
+                    【${escapeHtml(kid.name)}】你快吃了100隻青蛙囉！加油！
+                  </h3>
+                  <p class="text-sm text-amber-50 font-medium">
+                    只差最後 <span class="text-xl font-black underline mx-1">${remain}</span> 隻就能解鎖「${escapeHtml(rewardObj.title)}」！
+                  </p>
+                </div>
+              </div>
+              ${simulatedMilestoneOverride ? `<button onclick="clearSimulation()" class="px-3 py-1.5 rounded-xl bg-black/25 hover:bg-black/40 text-xs font-bold">結束預覽</button>` : ''}
+            </div>
+          `;
+        }
+      });
+    }
+
+    // B. 渲染雙寶共同看板（二個小孩互相看得到彼此的青蛙與進度）
+    function renderSharedScoreboard(monthStr) {
+      const container = document.getElementById('sharedScoreboard');
+      container.innerHTML = '';
+
+      ['kid1', 'kid2'].forEach(kidId => {
+        const kid = appSettings.users[kidId];
+        const monthlyCount = getMonthlyFrogCount(kidId, monthStr);
+        const progressPct = Math.min(100, Math.round((monthlyCount / 100) * 100));
+        const coins = appData.coins[kidId] || 0;
+        const cheers = appData.cheers?.[kidId] || 0;
+        const rewardObj = appData.rewards?.[monthStr]?.[kidId] || { title: '尚未設定大獎', claimed: false };
+
+        const dayTasks = appData.tasks
+          .filter(t => t.kidId === kidId && t.date === selectedDate)
+          .sort((a, b) => Number(a.order) - Number(b.order));
+
+        const isEmerald = kidId === 'kid1';
+        const cardBorder = isEmerald ? 'border-emerald-300' : 'border-sky-300';
+        const headerBg = isEmerald ? 'from-emerald-500 to-teal-600' : 'from-sky-500 to-indigo-600';
+        const barColor = monthlyCount >= 95 ? 'bg-gradient-to-r from-orange-400 to-rose-500' : (isEmerald ? 'bg-emerald-500' : 'bg-sky-500');
+
+        let miniTasksHtml = '';
+        if (dayTasks.length === 0) {
+          miniTasksHtml = `<div class="text-xs text-slate-400 italic py-2 text-center">今天還沒建立青蛙任務喔！</div>`;
+        } else {
+          miniTasksHtml = dayTasks.map(t => {
+            let statusBadge = '';
+            if (t.status === 'Approved') {
+              statusBadge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">✅ 已吃掉 (+${t.coins}🪙)</span>`;
+            } else if (t.status === 'Pending') {
+              statusBadge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">⏳ 等媽媽給金幣</span>`;
+            } else {
+              statusBadge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">🐸 努力中</span>`;
+            }
+            return `
+              <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+                <span class="font-bold text-slate-700 truncate">
+                  <span class="text-slate-400 mr-1">#${t.order}</span>${escapeHtml(t.title)}
+                </span>
+                <span class="shrink-0">${statusBadge}</span>
+              </div>
+            `;
+          }).join('');
+        }
+
+        container.innerHTML += `
+          <div class="bg-white rounded-3xl shadow-md border-2 ${cardBorder} overflow-hidden flex flex-col justify-between">
+            <div>
+              <!-- 卡片頂部資訊 -->
+              <div class="bg-gradient-to-r ${headerBg} p-4 text-white flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center text-3xl border border-white/40">
+                    ${kid.avatar}
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h3 class="text-lg font-black">${escapeHtml(kid.name)}</h3>
+                      ${currentUserId === kidId ? '<span class="text-[10px] bg-white text-slate-800 font-black px-2 py-0.5 rounded-full">我自己</span>' : ''}
+                    </div>
+                    <p class="text-xs text-white/85">${escapeHtml(kid.email)}</p>
+                  </div>
+                </div>
+
+                <!-- 金幣餘額與加油互動 -->
+                <div class="text-right space-y-1">
+                  <div class="inline-flex items-center gap-1 bg-amber-400 text-amber-950 font-black px-3 py-1 rounded-full text-sm shadow-sm">
+                    <span>🪙</span>
+                    <span>${coins}</span>
+                  </div>
+                  <div>
+                    <button onclick="sendCheer('${kidId}')" class="text-xs bg-white/20 hover:bg-white/30 active:scale-95 text-white font-bold px-2.5 py-1 rounded-full transition">
+                      👏 幫他加油 (${cheers})
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 本月 100 隻青蛙進度條 -->
+              <div class="p-4 space-y-3">
+                <div>
+                  <div class="flex justify-between items-end mb-1">
+                    <span class="text-xs font-bold text-slate-600">本月吃青蛙進度：</span>
+                    <span class="text-sm font-black ${monthlyCount >= 95 ? 'text-orange-600' : 'text-slate-800'}">
+                      🐸 ${monthlyCount} / 100 隻 (${progressPct}%)
+                    </span>
+                  </div>
+                  <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200">
+                    <div class="h-full rounded-full transition-all duration-500 ${barColor}" style="width: ${progressPct}%"></div>
+                  </div>
+                  <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-500 bg-amber-50/80 px-2.5 py-1 rounded-lg border border-amber-100">
+                    <span>🎁 本月百蛙大獎：<strong>${escapeHtml(rewardObj.title)}</strong></span>
+                    ${rewardObj.claimed ? '<span class="text-emerald-600 font-bold">✅ 已兌換</span>' : ''}
+                  </div>
+                </div>
+
+                <!-- 今日 3 隻青蛙一覽（彼此互相可見） -->
+                <div class="space-y-1.5 pt-1">
+                  <div class="text-xs font-bold text-slate-500 flex items-center justify-between">
+                    <span>📅 ${selectedDate} 的青蛙任務 (${dayTasks.length}/3)：</span>
+                  </div>
+                  ${miniTasksHtml}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    // C. 渲染主工作區（小孩視角 vs 媽媽管理者後台）
+    function renderWorkspace(monthStr) {
+      const container = document.getElementById('workspaceSection');
+      if (currentUserId === 'mom') {
+        renderMomAdminPanel(container, monthStr);
+      } else {
+        renderKidPanel(container, currentUserId);
+      }
+    }
+
+    // C-1. 小孩個人吃青蛙操作介面
+    function renderKidPanel(container, kidId) {
+      const kid = appSettings.users[kidId];
+      const dayTasks = appData.tasks
+        .filter(t => t.kidId === kidId && t.date === selectedDate)
+        .sort((a, b) => Number(a.order) - Number(b.order));
+
+      const canAddMore = dayTasks.length < 3;
+
+      let cardsHtml = '';
+      for (let order = 1; order <= 3; order++) {
+        const task = dayTasks.find(t => Number(t.order) === order);
+        const sizeInfo = getFrogSizeLabel(order);
+
+        if (!task) {
+          cardsHtml += `
+            <div class="frog-card rounded-3xl p-5 bg-white/70 border-2 border-dashed border-emerald-300 flex flex-col items-center justify-center text-center min-h-[210px] space-y-3">
+              <div class="w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center ${sizeInfo.sizeClass} opacity-60">
+                ${sizeInfo.icon}
+              </div>
+              <div>
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full border ${sizeInfo.badge}">${sizeInfo.name}</span>
+                <p class="text-sm font-bold text-slate-600 mt-2">還沒設定第 ${order} 隻青蛙</p>
+                <p class="text-xs text-slate-400 mt-0.5">${sizeInfo.desc}</p>
+              </div>
+              <button onclick="openTaskModal(null, '${kidId}', ${order})" class="px-4 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm shadow-sm transition active:scale-95">
+                ＋ 建立第 ${order} 隻青蛙
+              </button>
+            </div>
+          `;
+        } else {
+          const locked = isTaskLocked(task, dayTasks);
+          let actionBtnHtml = '';
+          let cardStyle = 'bg-white border-emerald-200';
+
+          if (task.status === 'Approved') {
+            cardStyle = 'bg-emerald-50/90 border-emerald-400';
+            actionBtnHtml = `
+              <div class="w-full py-2.5 rounded-2xl bg-emerald-600 text-white font-black text-sm text-center shadow-inner">
+                🎉 已吃掉！獲得 ${task.coins} 金幣
+              </div>
+            `;
+          } else if (task.status === 'Pending') {
+            cardStyle = 'bg-amber-50/90 border-amber-300';
+            actionBtnHtml = `
+              <div class="w-full py-2.5 rounded-2xl bg-amber-400 text-amber-950 font-black text-sm text-center animate-pulse">
+                ⏳ 已吃掉！等待媽媽發金幣...
+              </div>
+            `;
+          } else if (locked) {
+            cardStyle = 'locked-card bg-slate-100/90 border-slate-300 opacity-80';
+            actionBtnHtml = `
+              <div class="w-full py-2.5 rounded-2xl bg-slate-300 text-slate-600 font-bold text-xs text-center flex items-center justify-center gap-1.5">
+                <span>🔒</span>
+                <span>要先吃掉比較小的青蛙才能解鎖喔！</span>
+              </div>
+            `;
+          } else {
+            actionBtnHtml = `
+              <button onclick="kidEatFrog('${task.id}')" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-base shadow-md transition active:scale-95 flex items-center justify-center gap-2">
+                <span>😋</span>
+                <span>我吃掉這隻青蛙了！</span>
+              </button>
+            `;
+          }
+
+          cardsHtml += `
+            <div class="frog-card rounded-3xl p-5 border-2 ${cardStyle} shadow-sm flex flex-col justify-between min-h-[210px] space-y-4">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full border ${sizeInfo.badge}">
+                    ${sizeInfo.icon} 第 ${order} 隻 • ${sizeInfo.name}
+                  </span>
+                  <span class="text-xs font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                    🪙 ${task.coins} 金幣
+                  </span>
+                </div>
+
+                <h4 class="text-lg font-black text-slate-800 leading-snug pt-1">
+                  ${escapeHtml(task.title)}
+                </h4>
+
+                ${task.momNote ? `
+                  <div class="text-xs bg-rose-50 text-rose-700 font-bold px-3 py-2 rounded-xl border border-rose-200">
+                    💌 媽媽說：${escapeHtml(task.momNote)}
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="space-y-2 pt-2">
+                ${actionBtnHtml}
+                ${task.status === 'Todo' ? `
+                  <div class="flex justify-end">
+                    <button onclick="openTaskModal('${task.id}', '${kidId}', ${order})" class="text-xs font-bold text-slate-400 hover:text-emerald-600 px-2 py-1">
+                      ✏️ 修改文字
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      container.innerHTML = `
+        <div class="bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border-2 border-emerald-200 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black text-emerald-900 flex items-center gap-2">
+                <span>${kid.avatar} ${escapeHtml(kid.name)} 的今日吃青蛙任務</span>
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                每天建立 3 隻青蛙，<strong>先從比較小的那隻先吃</strong>，吃完找媽媽領金幣！
+              </p>
+            </div>
+            ${canAddMore ? `
+              <button onclick="openTaskModal(null, '${kidId}', ${dayTasks.length + 1})" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow transition active:scale-95">
+                ＋ 新增青蛙 (${dayTasks.length}/3)
+              </button>
+            ` : `
+              <span class="px-3.5 py-2 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-xs">
+                ✨ 今日 3 隻青蛙已建立完成！
+              </span>
+            `}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${cardsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    // C-2. 媽媽專屬管理者後台
+    function renderMomAdminPanel(container, monthStr) {
+      const targetKid = appSettings.users[momManageKidId];
+      const dayTasks = appData.tasks
+        .filter(t => t.kidId === momManageKidId && t.date === selectedDate)
+        .sort((a, b) => Number(a.order) - Number(b.order));
+
+      const rewardObj = appData.rewards?.[monthStr]?.[momManageKidId] || { title: '', claimed: false };
+
+      let tasksListHtml = '';
+      if (dayTasks.length === 0) {
+        tasksListHtml = `
+          <div class="text-center py-8 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 space-y-2">
+            <p class="text-sm font-bold text-slate-500">${escapeHtml(targetKid.name)} 在 ${selectedDate} 還沒有建立青蛙任務</p>
+            <button onclick="openTaskModal(null, '${momManageKidId}', 1)" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs">
+              ＋ 幫 ${escapeHtml(targetKid.name)} 指派第 1 隻青蛙
+            </button>
+          </div>
+        `;
+      } else {
+        tasksListHtml = dayTasks.map(t => {
+          const sizeInfo = getFrogSizeLabel(t.order);
+          let statusControlHtml = '';
+
+          if (t.status === 'Pending') {
+            statusControlHtml = `
+              <button onclick="momApproveTask('${t.id}')" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-black text-xs sm:text-sm shadow animate-bounce">
+                ✅ 核准並發金幣 (+${t.coins}🪙)
+              </button>
+            `;
+          } else if (t.status === 'Approved') {
+            statusControlHtml = `
+              <span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-300">
+                💰 已核准發放 ${t.coins} 金幣
+              </span>
+            `;
+          } else {
+            statusControlHtml = `
+              <button onclick="momApproveTask('${t.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 font-bold text-xs border border-slate-200 transition">
+                直接核准發金幣
+              </button>
+            `;
+          }
+
+          return `
+            <div class="p-4 rounded-2xl bg-white border-2 ${t.status === 'Pending' ? 'border-amber-400 bg-amber-50/30' : 'border-slate-200'} flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-1 flex-1 min-w-[200px]">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full border ${sizeInfo.badge}">
+                    第 ${t.order} 隻 • ${sizeInfo.name}
+                  </span>
+                  <span class="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                    🪙 ${t.coins} 枚
+                  </span>
+                </div>
+                <div class="text-base font-black text-slate-800">${escapeHtml(t.title)}</div>
+                ${t.momNote ? `<div class="text-xs text-rose-600 font-bold">💌 媽媽備註：${escapeHtml(t.momNote)}</div>` : ''}
+              </div>
+
+              <div class="flex items-center gap-2 flex-wrap">
+                ${statusControlHtml}
+                <button onclick="openTaskModal('${t.id}', '${momManageKidId}', ${t.order})" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-xs border border-sky-200">
+                  ✏️ 修改/備註
+                </button>
+                <button onclick="momDeleteTask('${t.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200" title="刪除任務">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-md border-2 border-amber-300 space-y-6">
+          <!-- 媽媽後台標題與切換小孩分頁 -->
+          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+              <span class="text-xs font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">👑 媽媽專屬管理者後台</span>
+              <h2 class="text-xl sm:text-2xl font-black text-slate-800 mt-1">
+                任務審核、金幣發放與百蛙大獎設定
+              </h2>
+            </div>
+
+            <!-- 切換管理大寶或二寶 -->
+            <div class="flex bg-slate-100 p-1.5 rounded-2xl gap-1">
+              <button onclick="switchMomManageKid('kid1')" class="px-4 py-2 rounded-xl font-black text-sm transition ${momManageKidId === 'kid1' ? 'bg-emerald-600 text-white shadow' : 'text-slate-600 hover:bg-white/60'}">
+                🐸 管理 ${escapeHtml(appSettings.users.kid1.name)}
+              </button>
+              <button onclick="switchMomManageKid('kid2')" class="px-4 py-2 rounded-xl font-black text-sm transition ${momManageKidId === 'kid2' ? 'bg-sky-600 text-white shadow' : 'text-slate-600 hover:bg-white/60'}">
+                🐢 管理 ${escapeHtml(appSettings.users.kid2.name)}
+              </button>
+            </div>
+          </div>
+
+          <!-- 區塊 1：當日青蛙任務審核與加碼 -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-base font-black text-slate-700">
+                📋 ${escapeHtml(targetKid.name)} 在 <span class="text-emerald-700">${selectedDate}</span> 的青蛙清單：
+              </h3>
+              <button onclick="openTaskModal(null, '${momManageKidId}', ${Math.min(3, dayTasks.length + 1)})" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow">
+                ＋ 幫小孩新增/加碼青蛙
+              </button>
+            </div>
+            <div class="space-y-2.5">
+              ${tasksListHtml}
+            </div>
+          </div>
+
+          <!-- 區塊 2：本月 100 隻青蛙終極大獎設定 & 金幣手動調整 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+            <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-sm font-black text-amber-900">🎁 ${monthStr} 月份【100 隻青蛙大獎】設定</h4>
+                ${rewardObj.claimed ? '<span class="text-xs font-bold text-emerald-700">✅ 已兌換</span>' : ''}
+              </div>
+              <div class="flex gap-2">
+                <input type="text" id="momRewardInput" value="${escapeHtml(rewardObj.title)}" placeholder="輸入滿 100 隻青蛙的獎勵內容..." class="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-bold" />
+                <button onclick="momSaveReward()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm">
+                  儲存
+                </button>
+              </div>
+              <div class="flex justify-between items-center pt-1">
+                <span class="text-xs text-amber-700">目前累積：<strong>${getMonthlyFrogCount(momManageKidId, monthStr)} / 100 隻</strong></span>
+                <button onclick="momToggleRewardClaimed()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-800 hover:bg-amber-100">
+                  ${rewardObj.claimed ? '取消已兌換標記' : '標記為已兌換大獎'}
+                </button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2.5">
+              <h4 class="text-sm font-black text-sky-900">🪙 ${escapeHtml(targetKid.name)} 的金幣錢包管理</h4>
+              <p class="text-xs text-sky-700">目前持有金幣：<strong class="text-lg text-amber-600 mx-1">${appData.coins[momManageKidId] || 0}</strong> 枚</p>
+              <div class="flex gap-2 pt-1">
+                <button onclick="momAdjustCoins(10)" class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-sm">
+                  ＋ 額外獎勵 10 金幣
+                </button>
+                <button onclick="momAdjustCoins(-10)" class="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-sm">
+                  － 兌換扣除 10 金幣
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== 7. 互動事件與操作邏輯 ====================
+    window.kidEatFrog = function(taskId) {
+      const task = appData.tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      const dayTasks = appData.tasks.filter(t => t.kidId === task.kidId && t.date === task.date);
+      if (isTaskLocked(task, dayTasks)) {
+        showToast('🔒 要先吃掉比較小的青蛙，才能解鎖這一隻喔！');
+        return;
+      }
+
+      task.status = 'Pending';
+      saveData();
+      showToast('😋 太棒了！已吃掉青蛙，快請媽媽幫你發金幣！');
+    };
+
+    window.sendCheer = function(kidId) {
+      if (!appData.cheers) appData.cheers = { kid1: 0, kid2: 0 };
+      appData.cheers[kidId] = (appData.cheers[kidId] || 0) + 1;
+      const kidName = appSettings.users[kidId].name;
+      saveData();
+      showToast(`👏 已幫【${kidName}】加油打氣！`);
+    };
+
+    window.momApproveTask = function(taskId) {
+      const task = appData.tasks.find(t => t.id === taskId);
+      if (!task || task.status === 'Approved') return;
+
+      const monthStr = task.date.substring(0, 7);
+      const prevCount = getMonthlyFrogCount(task.kidId, monthStr);
+
+      task.status = 'Approved';
+      appData.coins[task.kidId] = (appData.coins[task.kidId] || 0) + Number(task.coins || 10);
+      saveData();
+
+      const newCount = getMonthlyFrogCount(task.kidId, monthStr);
+      const kidName = appSettings.users[task.kidId].name;
+
+      if (newCount >= 100 && prevCount < 100) {
+        triggerConfetti();
+        showToast(`🎉 恭喜【${kidName}】達成第 100 隻青蛙！解鎖本月大獎！`);
+      } else if (newCount >= 95 && prevCount < 95) {
+        showToast(`🔥【${kidName}】已經吃了 ${newCount} 隻青蛙囉！快到 100 隻了加油！`);
+      } else {
+        showToast(`✅ 已核准並發放 ${task.coins} 金幣給【${kidName}】！`);
+      }
+    };
+
+    window.momDeleteTask = function(taskId) {
+      appData.tasks = appData.tasks.filter(t => t.id !== taskId);
+      saveData();
+      showToast('🗑️ 已刪除該青蛙任務');
+    };
+
+    window.switchMomManageKid = function(kidId) {
+      momManageKidId = kidId;
+      renderAll();
+    };
+
+    window.momSaveReward = function() {
+      const title = document.getElementById('momRewardInput').value.trim();
+      const monthStr = selectedDate.substring(0, 7);
+      if (!appData.rewards) appData.rewards = {};
+      if (!appData.rewards[monthStr]) appData.rewards[monthStr] = {};
+
+      const oldClaimed = appData.rewards[monthStr][momManageKidId]?.claimed || false;
+      appData.rewards[monthStr][momManageKidId] = {
+        title: title || '神秘百蛙終極大獎',
+        claimed: oldClaimed
+      };
+      saveData();
+      showToast('🎁 本月 100 隻青蛙大獎已更新！');
+    };
+
+    window.momToggleRewardClaimed = function() {
+      const monthStr = selectedDate.substring(0, 7);
+      if (!appData.rewards?.[monthStr]?.[momManageKidId]) {
+        momSaveReward();
+      }
+      const obj = appData.rewards[monthStr][momManageKidId];
+      obj.claimed = !obj.claimed;
+      saveData();
+      showToast(obj.claimed ? '🎉 已標記為兌換完成！' : '已恢復為未兌換狀態');
+    };
+
+    window.momAdjustCoins = function(delta) {
+      const cur = appData.coins[momManageKidId] || 0;
+      appData.coins[momManageKidId] = Math.max(0, cur + delta);
+      saveData();
+      showToast(delta > 0 ? `🪙 已額外發放 ${delta} 金幣！` : `🪙 已扣除 ${Math.abs(delta)} 金幣`);
+    };
+
+    // ==================== 8. 新增/修改任務 Modal 邏輯 ====================
+    window.openTaskModal = function(taskId, kidId, defaultOrder) {
+      const modal = document.getElementById('taskModal');
+      document.getElementById('editTaskId').value = taskId || '';
+      document.getElementById('editTaskKidId').value = kidId;
+
+      const isMom = currentUserId === 'mom';
+      document.getElementById('momOnlyFields').style.display = isMom ? 'block' : 'none';
+
+      if (taskId) {
+        const task = appData.tasks.find(t => t.id === taskId);
+        document.getElementById('taskModalTitle').textContent = '✏️ 修改青蛙任務';
+        document.getElementById('editTaskOrder').value = task.order;
+        document.getElementById('editTaskTitle').value = task.title;
+        document.getElementById('editTaskCoins').value = task.coins;
+        document.getElementById('editTaskNote').value = task.momNote || '';
+      } else {
+        document.getElementById('taskModalTitle').textContent = '🐸 建立新的吃青蛙任務';
+        document.getElementById('editTaskOrder').value = defaultOrder || 1;
+        document.getElementById('editTaskTitle').value = '';
+        document.getElementById('editTaskCoins').value = defaultOrder === 3 ? 20 : (defaultOrder === 2 ? 15 : 10);
+        document.getElementById('editTaskNote').value = '';
+      }
+
+      modal.classList.remove('hidden');
+      setTimeout(() => document.getElementById('editTaskTitle').focus(), 100);
+    };
+
+    window.closeTaskModal = function() {
+      document.getElementById('taskModal').classList.add('hidden');
+    };
+
+    window.submitTaskForm = function() {
+      const taskId = document.getElementById('editTaskId').value;
+      const kidId = document.getElementById('editTaskKidId').value;
+      const order = Number(document.getElementById('editTaskOrder').value);
+      const title = document.getElementById('editTaskTitle').value.trim();
+      const coins = Number(document.getElementById('editTaskCoins').value) || 10;
+      const momNote = document.getElementById('editTaskNote').value.trim();
+
+      if (!title) {
+        showToast('⚠️ 請輸入任務內容喔！');
+        return;
+      }
+
+      if (taskId) {
+        const task = appData.tasks.find(t => t.id === taskId);
+        if (task) {
+          task.order = order;
+          task.title = title;
+          if (currentUserId === 'mom') {
+            task.coins = coins;
+            task.momNote = momNote;
+          }
+        }
+        showToast('✅ 青蛙任務已更新！');
+      } else {
+        const sameDay = appData.tasks.filter(t => t.kidId === kidId && t.date === selectedDate);
+        if (sameDay.length >= 3) {
+          showToast('⚠️ 每天最多建立 3 隻青蛙喔！');
+          return;
+        }
+        let finalOrder = order;
+        if (sameDay.some(t => Number(t.order) === finalOrder)) {
+          for (let o = 1; o <= 3; o++) {
+            if (!sameDay.some(t => Number(t.order) === o)) {
+              finalOrder = o;
+              break;
+            }
+          }
+        }
+
+        appData.tasks.push({
+          id: 'task_' + Date.now(),
+          date: selectedDate,
+          kidId,
+          order: finalOrder,
+          title,
+          status: 'Todo',
+          coins: currentUserId === 'mom' ? coins : (finalOrder === 3 ? 20 : (finalOrder === 2 ? 15 : 10)),
+          momNote: currentUserId === 'mom' ? momNote : ''
+        });
+        showToast('🐸 新青蛙任務建立成功！');
+      }
+
+      closeTaskModal();
+      saveData();
+    };
+
+    // ==================== 9. 登入與角色切換 Modal ====================
+    window.openLoginModal = function() {
+      const container = document.getElementById('roleCardsContainer');
+      document.getElementById('momPinBox').classList.add('hidden');
+      document.getElementById('momPinInput').value = '';
+      document.getElementById('loginEmailInput').value = '';
+
+      initGoogleOAuth();
+
+      container.innerHTML = ['kid1', 'kid2', 'mom'].map(uid => {
+        const u = appSettings.users[uid];
+        const isCurrent = uid === currentUserId;
+        return `
+          <button onclick="selectRole('${uid}')" class="flex items-center justify-between p-3.5 rounded-2xl border-2 ${isCurrent ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:border-emerald-300 bg-white'} transition text-left">
+            <div class="flex items-center gap-3">
+              <span class="text-3xl">${u.avatar}</span>
+              <div>
+                <div class="font-black text-slate-800 flex items-center gap-2">
+                  ${escapeHtml(u.name)}
+                  ${uid === 'mom' ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">管理者模式</span>' : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">挑戰者</span>'}
+                </div>
+                <div class="text-xs text-slate-400">${escapeHtml(u.email)}</div>
+              </div>
+            </div>
+            <span class="text-xs font-bold text-emerald-600">${isCurrent ? '目前使用中' : '切換 ➔'}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('loginModal').classList.remove('hidden');
+    };
+
+    window.closeLoginModal = function() {
+      document.getElementById('loginModal').classList.add('hidden');
+    };
+
+    window.selectRole = function(uid) {
+      if (uid === 'mom') {
+        document.getElementById('momPinBox').classList.remove('hidden');
+        document.getElementById('momPinInput').focus();
+        return;
+      }
+      completeLogin(uid);
+    };
+
+    window.verifyMomPin = function() {
+      const input = document.getElementById('momPinInput').value.trim();
+      if (input === String(appSettings.momPin || '1234')) {
+        completeLogin('mom');
+      } else {
+        showToast('❌ 媽媽管理密碼錯誤喔！預設是 1234');
+      }
+    };
+
+    window.loginByEmail = function() {
+      const email = document.getElementById('loginEmailInput').value.trim().toLowerCase();
+      if (!email) {
+        showToast('請輸入 Gmail 帳號');
+        return;
+      }
+      const matchedId = Object.keys(appSettings.users).find(
+        uid => appSettings.users[uid].email.trim().toLowerCase() === email
+      );
+      if (!matchedId) {
+        showToast('⚠️ 找不到此 Gmail，請先在右上角「設定」中綁定成員 Gmail！');
+        return;
+      }
+      selectRole(matchedId);
+    };
+
+    function completeLogin(uid) {
+      currentUserId = uid;
+      localStorage.setItem(CURRENT_USER_KEY, uid);
+      closeLoginModal();
+      renderAll();
+      showToast(`👋 歡迎回來，${appSettings.users[uid].name}！`);
+    }
+
+    // ==================== 10. 設定 Modal 與資料重置 ====================
+    window.openSettingsModal = function() {
+      document.getElementById('setMomName').value = appSettings.users.mom.name;
+      document.getElementById('setMomEmail').value = appSettings.users.mom.email;
+      document.getElementById('setMomPin').value = appSettings.momPin;
+
+      document.getElementById('setKid1Name').value = appSettings.users.kid1.name;
+      document.getElementById('setKid1Email').value = appSettings.users.kid1.email;
+
+      document.getElementById('setKid2Name').value = appSettings.users.kid2.name;
+      document.getElementById('setKid2Email').value = appSettings.users.kid2.email;
+
+      document.getElementById('setGoogleClientId').value = appSettings.googleClientId || '';
+      document.getElementById('setFamilyCode').value = appSettings.familyCode || '';
+      document.getElementById('setFirebaseConfig').value = appSettings.firebaseConfigStr || '';
+
+      document.getElementById('settingsModal').classList.remove('hidden');
+    };
+
+    window.closeSettingsModal = function() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    };
+
+    window.saveSettings = function() {
+      appSettings.users.mom.name = document.getElementById('setMomName').value.trim() || '超人媽媽';
+      appSettings.users.mom.email = document.getElementById('setMomEmail').value.trim() || 'mom@gmail.com';
+      appSettings.momPin = document.getElementById('setMomPin').value.trim() || '1234';
+
+      appSettings.users.kid1.name = document.getElementById('setKid1Name').value.trim() || '大寶';
+      appSettings.users.kid1.email = document.getElementById('setKid1Email').value.trim() || 'kid1@gmail.com';
+
+      appSettings.users.kid2.name = document.getElementById('setKid2Name').value.trim() || '二寶';
+      appSettings.users.kid2.email = document.getElementById('setKid2Email').value.trim() || 'kid2@gmail.com';
+
+      appSettings.googleClientId = document.getElementById('setGoogleClientId').value.trim();
+      appSettings.familyCode = document.getElementById('setFamilyCode').value.trim();
+      appSettings.firebaseConfigStr = document.getElementById('setFirebaseConfig').value.trim();
+
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+      closeSettingsModal();
+      saveData();
+      initCloudSync();
+      showToast('✅ 家庭設定已儲存！');
+    };
+
+    window.resetDemoData = function() {
+      appData = createInitialData();
+      simulatedMilestoneOverride = null;
+      saveData();
+      closeSettingsModal();
+      showToast('🔄 已恢復初始範例資料！');
+    };
+
+    // ==================== 11. 行事曆日期控制 & 95/100 隻特效測試 ====================
+    window.handleDateChange = function(val) {
+      if (val) {
+        selectedDate = val;
+        renderAll();
+      }
+    };
+
+    window.changeDate = function(days) {
+      const d = new Date(selectedDate + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      selectedDate = `${y}-${m}-${day}`;
+      renderAll();
+    };
+
+    window.goToday = function() {
+      selectedDate = getTodayStr();
+      renderAll();
+    };
+
+    window.simulateMilestone = function(count) {
+      const targetKid = currentUserId === 'mom' ? momManageKidId : currentUserId;
+      simulatedMilestoneOverride = { kidId: targetKid, count };
+      renderAll();
+      if (count >= 100) {
+        triggerConfetti();
+        showToast(`🎉 模擬預覽：【${appSettings.users[targetKid].name}】達成第 100 隻青蛙！`);
+      } else {
+        showToast(`🔥 模擬預覽：【${appSettings.users[targetKid].name}】第 ${count} 隻預告橫幅！`);
+      }
+    };
+
+    window.clearSimulation = function() {
+      simulatedMilestoneOverride = null;
+      renderAll();
+    };
+
+    window.triggerConfetti = function() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 120,
+          spread: 80,
+          origin: { y: 0.6 }
+        });
+      }
+    };
+
+    // ==================== 12. 工具函式 ====================
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMessage').textContent = msg;
+      box.classList.remove('opacity-0', 'translate-y-2');
+      box.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0', 'translate-y-2');
+        box.classList.remove('opacity-100', 'translate-y-0');
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== 13. 啟動應用程式 ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      initCloudSync();
+    });
+  </script>
+</body>
+</html>
